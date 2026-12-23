@@ -1,0 +1,87 @@
+"""Webcam capture and real-time frame processing for VisionX."""
+
+from __future__ import annotations
+
+import time
+from typing import Optional
+
+import cv2
+
+
+class Camera:
+    """Open a webcam, process frames, and display an FPS overlay."""
+
+    def __init__(self, camera_index: int = 0, width: int = 1280, height: int = 720) -> None:
+        self.camera_index = camera_index
+        self.width = width
+        self.height = height
+        self.capture: Optional[cv2.VideoCapture] = None
+        self._previous_frame_time = 0.0
+        self.fps = 0.0
+
+    def open(self) -> bool:
+        """Initialize webcam and request the configured resolution."""
+        self.capture = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
+        if not self.capture.isOpened():
+            self.capture.release()
+            self.capture = cv2.VideoCapture(self.camera_index)
+
+        if not self.capture.isOpened():
+            print(f"[VisionX] ERROR: Could not open camera index {self.camera_index}.")
+            return False
+
+        self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+        print("[VisionX] Webcam initialized successfully.")
+        return True
+
+    def process_frame(self, frame):
+        """Prepare a captured frame for display and future vision modules."""
+        frame = cv2.flip(frame, 1)  # Mirror view for natural interaction.
+        current_time = time.perf_counter()
+        delta = current_time - self._previous_frame_time
+        self._previous_frame_time = current_time
+        if delta > 0:
+            instant_fps = 1.0 / delta
+            self.fps = instant_fps if self.fps == 0 else (0.9 * self.fps + 0.1 * instant_fps)
+
+        cv2.putText(
+            frame,
+            f"VisionX | FPS: {self.fps:.1f} | {frame.shape[1]}x{frame.shape[0]}",
+            (15, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
+        return frame
+
+    def run(self) -> None:
+        """Show a live camera window until the user presses Q or Esc."""
+        if not self.open():
+            return
+
+        print("[VisionX] Live camera running. Press Q or Esc to exit.")
+        try:
+            while self.capture is not None and self.capture.isOpened():
+                success, frame = self.capture.read()
+                if not success:
+                    print("[VisionX] WARNING: Camera frame read failed.")
+                    break
+
+                processed_frame = self.process_frame(frame)
+                cv2.imshow("VisionX - Computer Vision Foundation", processed_frame)
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), 27):
+                    break
+        finally:
+            self.close()
+
+    def close(self) -> None:
+        """Release webcam and close OpenCV windows."""
+        if self.capture is not None:
+            self.capture.release()
+            self.capture = None
+        cv2.destroyAllWindows()
+        print("[VisionX] Webcam released.")
