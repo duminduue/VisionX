@@ -1,0 +1,2 @@
+# VisionX dependencies
+# Add pinned, phase-tested packages here as they are introduced.
