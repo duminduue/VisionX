@@ -37,7 +37,7 @@ class Camera:
         return cls(camera_index=camera_index, width=width, height=height)
 
     def open(self) -> bool:
-        """Open the camera with Windows DirectShow first, then a default backend."""
+        """Open camera, verify first frame, and initialize trackers only on success."""
         try:
             self.capture = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
             if not self.capture.isOpened():
@@ -61,6 +61,18 @@ class Camera:
                 self.close()
                 return False
 
+            # Verify that the camera can actually deliver a frame before creating
+            # the OpenCV display window. Busy or privacy-blocked cameras often fail here.
+            success, first_frame = self.capture.read()
+            if not success or first_frame is None or first_frame.size == 0:
+                self._report_error(
+                    "Camera opened but no video frame is available. "
+                    "It may be busy in another app or blocked by privacy settings. "
+                    "Close other camera apps and check Windows camera permissions."
+                )
+                self.close()
+                return False
+
             self.hand_tracker = HandTracker()
             self.face_tracker = FaceTracker()
             self.fps_monitor.reset()
@@ -68,7 +80,7 @@ class Camera:
                 f"[VisionX] Webcam initialized. Requested: {self.width}x{self.height}; "
                 f"actual: {actual_width}x{actual_height}."
             )
-            print("[VisionX] FPS monitor and hand/face trackers ready.")
+            print("[VisionX] First camera frame verified. Hand/face trackers ready.")
             return True
         except (cv2.error, RuntimeError, OSError) as error:
             self._report_error(f"Camera initialization failed: {error}")
@@ -125,7 +137,7 @@ class Camera:
             return None
 
     def run(self) -> None:
-        """Run the live camera loop and always release resources on exit."""
+        """Run live camera loop; do not create a window until a valid frame exists."""
         if not self.open():
             return
 
@@ -133,13 +145,14 @@ class Camera:
         try:
             while self.capture is not None and self.capture.isOpened():
                 success, frame = self.capture.read()
-                if not success or frame is None:
+                if not success or frame is None or frame.size == 0:
                     self._report_error("Camera frame read failed. Stopping live feed.")
                     break
 
                 processed_frame = self.process_frame(frame)
                 if processed_frame is None:
-                    continue
+                    self._report_error("Frame processing returned no image. Stopping live feed.")
+                    break
 
                 try:
                     cv2.imshow("VisionX - Computer Vision Foundation", processed_frame)
