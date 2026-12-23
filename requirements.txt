@@ -1,2 +1,5 @@
-# VisionX dependencies
-# Add pinned, phase-tested packages here as they are introduced.
+# VisionX dependencies (Phase 02 - Computer Vision Foundation)
+# MediaPipe 1.x currently does not expose the legacy mp.solutions API used by HandTracker.
+# Use the stable 0.10.x API version for this project phase.
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.21
