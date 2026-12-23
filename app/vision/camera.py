@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import time
 from typing import Optional
 
 import cv2
 
 from app.vision.frame_processor import FrameProcessor
+from app.vision.fps_monitor import FPSMonitor
 
 
 class Camera:
@@ -30,7 +30,7 @@ class Camera:
         self.height = height
         self.capture: Optional[cv2.VideoCapture] = None
         self.processor = FrameProcessor(mirror=True)
-        self._previous_frame_time = 0.0
+        self.fps_monitor = FPSMonitor()
         self.fps = 0.0
 
     @classmethod
@@ -58,21 +58,17 @@ class Camera:
         actual_width = int(self.capture.get(cv2.CAP_PROP_FRAME_WIDTH))
         actual_height = int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
         print(f"[VisionX] Webcam initialized. Requested: {self.width}x{self.height}; actual: {actual_width}x{actual_height}.")
+        self.fps_monitor.reset()
+        print("[VisionX] FPS monitor initialized.")
         return True
 
     def process_frame(self, frame):
-        """Run the reusable frame pipeline and add a performance overlay."""
+        """Run the frame pipeline, update FPS, and add the overlay."""
         frame = self.processor.process(frame)
         if frame is None:
             return None
 
-        current_time = time.perf_counter()
-        delta = current_time - self._previous_frame_time
-        self._previous_frame_time = current_time
-        if delta > 0:
-            instant_fps = 1.0 / delta
-            self.fps = instant_fps if self.fps == 0 else (0.9 * self.fps + 0.1 * instant_fps)
-
+        self.fps = self.fps_monitor.update()
         cv2.putText(
             frame,
             f"VisionX | FPS: {self.fps:.1f} | {frame.shape[1]}x{frame.shape[0]}",
