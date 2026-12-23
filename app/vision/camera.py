@@ -13,7 +13,18 @@ from app.vision.frame_processor import FrameProcessor
 class Camera:
     """Open a webcam, process frames, and display an FPS overlay."""
 
-    def __init__(self, camera_index: int = 0, width: int = 1280, height: int = 720) -> None:
+    SUPPORTED_RESOLUTIONS = {
+        "720p": (1280, 720),
+        "480p": (854, 480),
+        "360p": (640, 360),
+    }
+
+    def __init__(
+        self,
+        camera_index: int = 0,
+        width: int = 1280,
+        height: int = 720,
+    ) -> None:
         self.camera_index = camera_index
         self.width = width
         self.height = height
@@ -21,6 +32,15 @@ class Camera:
         self.processor = FrameProcessor(mirror=True)
         self._previous_frame_time = 0.0
         self.fps = 0.0
+
+    @classmethod
+    def from_resolution(cls, resolution: str = "720p", camera_index: int = 0) -> "Camera":
+        """Create a camera using one of the supported resolution presets."""
+        if resolution not in cls.SUPPORTED_RESOLUTIONS:
+            choices = ", ".join(cls.SUPPORTED_RESOLUTIONS)
+            raise ValueError(f"Unsupported resolution '{resolution}'. Choose: {choices}")
+        width, height = cls.SUPPORTED_RESOLUTIONS[resolution]
+        return cls(camera_index=camera_index, width=width, height=height)
 
     def open(self) -> bool:
         """Initialize webcam and request the configured resolution."""
@@ -35,7 +55,9 @@ class Camera:
 
         self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
-        print("[VisionX] Webcam initialized successfully.")
+        actual_width = int(self.capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+        actual_height = int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        print(f"[VisionX] Webcam initialized. Requested: {self.width}x{self.height}; actual: {actual_width}x{actual_height}.")
         return True
 
     def process_frame(self, frame):
