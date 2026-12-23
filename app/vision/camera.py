@@ -8,10 +8,11 @@ import cv2
 
 from app.vision.frame_processor import FrameProcessor
 from app.vision.fps_monitor import FPSMonitor
+from app.vision.hand_tracker import HandTracker
 
 
 class Camera:
-    """Open a webcam, process frames, and display an FPS overlay."""
+    """Open a webcam, process frames, and display FPS and hand landmarks."""
 
     SUPPORTED_RESOLUTIONS = {
         "720p": (1280, 720),
@@ -19,18 +20,14 @@ class Camera:
         "360p": (640, 360),
     }
 
-    def __init__(
-        self,
-        camera_index: int = 0,
-        width: int = 1280,
-        height: int = 720,
-    ) -> None:
+    def __init__(self, camera_index: int = 0, width: int = 1280, height: int = 720) -> None:
         self.camera_index = camera_index
         self.width = width
         self.height = height
         self.capture: Optional[cv2.VideoCapture] = None
         self.processor = FrameProcessor(mirror=True)
         self.fps_monitor = FPSMonitor()
+        self.hand_tracker = HandTracker()
         self.fps = 0.0
 
     @classmethod
@@ -59,19 +56,22 @@ class Camera:
         actual_height = int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
         print(f"[VisionX] Webcam initialized. Requested: {self.width}x{self.height}; actual: {actual_width}x{actual_height}.")
         self.fps_monitor.reset()
-        print("[VisionX] FPS monitor initialized.")
+        print("[VisionX] FPS monitor initialized. Hand detection ready.")
         return True
 
     def process_frame(self, frame):
-        """Run the frame pipeline, update FPS, and add the overlay."""
+        """Prepare frame, detect hands, and add performance overlay."""
         frame = self.processor.process(frame)
         if frame is None:
             return None
 
+        frame, hand_results = self.hand_tracker.process(frame)
         self.fps = self.fps_monitor.update()
+        hand_count = len(hand_results.multi_hand_landmarks) if hand_results and hand_results.multi_hand_landmarks else 0
+
         cv2.putText(
             frame,
-            f"VisionX | FPS: {self.fps:.1f} | {frame.shape[1]}x{frame.shape[0]}",
+            f"VisionX | FPS: {self.fps:.1f} | {frame.shape[1]}x{frame.shape[0]} | Hands: {hand_count}",
             (15, 30),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.7,
@@ -84,9 +84,10 @@ class Camera:
     def run(self) -> None:
         """Show a live camera window until the user presses Q or Esc."""
         if not self.open():
+            self.close()
             return
 
-        print("[VisionX] Live camera running. Press Q or Esc to exit.")
+        print("[VisionX] Live camera + hand detection running. Press Q or Esc to exit.")
         try:
             while self.capture is not None and self.capture.isOpened():
                 success, frame = self.capture.read()
@@ -105,9 +106,10 @@ class Camera:
             self.close()
 
     def close(self) -> None:
-        """Release webcam and close OpenCV windows."""
+        """Release webcam, MediaPipe, and OpenCV windows."""
         if self.capture is not None:
             self.capture.release()
             self.capture = None
+        self.hand_tracker.close()
         cv2.destroyAllWindows()
-        print("[VisionX] Webcam released.")
+        print("[VisionX] Webcam and hand tracker released.")
