@@ -16,8 +16,8 @@ def build_pipeline():
 
 
 def sample():
-    iris = IrisPosition(center_x=0.5, center_y=0.5, landmarks=())
-    eye = EyeRegion(x_min=0.2, y_min=0.2, x_max=0.8, y_max=0.8, landmarks=())
+    iris = IrisPosition(center_x=0.5, center_y=0.5, points=())
+    eye = EyeRegion(x_min=0.2, y_min=0.2, x_max=0.8, y_max=0.8, points=())
     return iris, eye
 
 
