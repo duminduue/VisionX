@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from app.voice.command_classifier import CommandClassifier
-from app.voice.command_processor import CommandProcessor
+from app.voice.command_classifier import VoiceCommandClassifier
+from app.voice.command_processor import VoiceCommandProcessor
 from app.voice.voice_error_handler import VoiceErrorHandler
 
 
@@ -25,13 +25,13 @@ class VoiceAssistant:
 
     def __init__(
         self,
-        command_processor: CommandProcessor | None = None,
-        command_classifier: CommandClassifier | None = None,
+        command_processor: VoiceCommandProcessor | None = None,
+        command_classifier: VoiceCommandClassifier | None = None,
         action_handlers: dict[str, Callable[[object], object]] | None = None,
         error_handler: VoiceErrorHandler | None = None,
     ) -> None:
-        self._processor = command_processor or CommandProcessor()
-        self._classifier = command_classifier or CommandClassifier()
+        self._processor = command_processor or VoiceCommandProcessor()
+        self._classifier = command_classifier or VoiceCommandClassifier()
         self._handlers = action_handlers or {}
         self._errors = error_handler or VoiceErrorHandler()
 
@@ -50,20 +50,19 @@ class VoiceAssistant:
                 error_code=error.error_code,
             )
 
-        intent = getattr(command, "intent", "")
-        category = getattr(classification, "category", "")
-        valid = getattr(classification, "valid", True)
-        if not valid:
-            error = self._errors.handle("unknown_command", getattr(classification, "message", ""))
+        intent = command.intent
+        category = classification.category
+        if not classification.supported:
+            error = self._errors.handle("unknown_command")
             return VoiceAssistantResult(
-                False, transcript=transcript, intent=intent, category=str(category),
+                False, transcript=transcript, intent=intent, category=category,
                 message=error.user_message, error_code=error.error_code,
             )
 
         handler = self._handlers.get(intent)
         if handler is None:
             return VoiceAssistantResult(
-                False, transcript=transcript, intent=intent, category=str(category),
+                False, transcript=transcript, intent=intent, category=category,
                 message=f"No action handler configured for intent: {intent}",
                 error_code="command_execution_failed",
             )
@@ -73,11 +72,11 @@ class VoiceAssistant:
         except (RuntimeError, OSError, ValueError, TypeError) as exc:
             error = self._errors.format_exception(exc)
             return VoiceAssistantResult(
-                False, transcript=transcript, intent=intent, category=str(category),
+                False, transcript=transcript, intent=intent, category=category,
                 message=error.user_message, error_code=error.error_code,
             )
 
         return VoiceAssistantResult(
-            True, transcript=transcript, intent=intent, category=str(category),
+            True, transcript=transcript, intent=intent, category=category,
             message=f"Executed voice command: {intent}",
         )
