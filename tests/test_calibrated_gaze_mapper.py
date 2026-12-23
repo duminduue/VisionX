@@ -25,7 +25,8 @@ def test_maps_calibrated_maximum_to_bottom_right(mapper):
 
 def test_maps_calibrated_center_to_screen_center(mapper):
     point = mapper.map(0.5, 0.5)
-    assert (point.x, point.y) == (499, 399)
+    # 799 * 0.5 = 399.5; round() resolves this to pixel 400.
+    assert (point.x, point.y) == (499, 400)
 
 
 def test_clamps_gaze_outside_calibrated_range(mapper):
