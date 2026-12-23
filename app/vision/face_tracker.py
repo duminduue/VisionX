@@ -1,4 +1,4 @@
-"""MediaPipe face detection and landmark visualization for VisionX."""
+"""MediaPipe face detection and clear facial landmark visualization for VisionX."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import mediapipe as mp
 
 
 class FaceTracker:
-    """Detect a face in webcam frames and draw facial landmarks."""
+    """Detect a face and draw mesh, contours, and refined eye landmarks."""
 
     def __init__(self, max_faces: int = 1, detection_confidence: float = 0.6) -> None:
         self.mp_face_mesh = mp.solutions.face_mesh
@@ -22,7 +22,7 @@ class FaceTracker:
         )
 
     def process(self, frame):
-        """Detect face landmarks, draw a mesh, and return frame plus results."""
+        """Detect facial landmarks and visualize mesh and face outline."""
         if frame is None:
             return frame, None
 
@@ -37,6 +37,20 @@ class FaceTracker:
                     connections=self.mp_face_mesh.FACEMESH_TESSELATION,
                     landmark_drawing_spec=None,
                     connection_drawing_spec=self.styles.get_default_face_mesh_tesselation_style(),
+                )
+                self.drawer.draw_landmarks(
+                    image=frame,
+                    landmark_list=face_landmarks,
+                    connections=self.mp_face_mesh.FACEMESH_CONTOURS,
+                    landmark_drawing_spec=None,
+                    connection_drawing_spec=self.styles.get_default_face_mesh_contours_style(),
+                )
+                self.drawer.draw_landmarks(
+                    image=frame,
+                    landmark_list=face_landmarks,
+                    connections=self.mp_face_mesh.FACEMESH_IRISES,
+                    landmark_drawing_spec=None,
+                    connection_drawing_spec=self.styles.get_default_face_mesh_iris_connections_style(),
                 )
         return frame, results
 
