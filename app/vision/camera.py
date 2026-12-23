@@ -1,4 +1,4 @@
-"""Webcam capture and real-time frame processing for VisionX."""
+"""Robust webcam capture and real-time processing for VisionX."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app.vision.face_tracker import FaceTracker
 
 
 class Camera:
-    """Open a webcam, process frames, and display FPS, hand and face landmarks."""
+    """Open a webcam, process frames, and report camera errors safely."""
 
     SUPPORTED_RESOLUTIONS = {"720p": (1280, 720), "480p": (854, 480), "360p": (640, 360)}
 
@@ -24,8 +24,8 @@ class Camera:
         self.capture: Optional[cv2.VideoCapture] = None
         self.processor = FrameProcessor(mirror=True)
         self.fps_monitor = FPSMonitor()
-        self.hand_tracker = HandTracker()
-        self.face_tracker = FaceTracker()
+        self.hand_tracker: Optional[HandTracker] = None
+        self.face_tracker: Optional[FaceTracker] = None
         self.fps = 0.0
 
     @classmethod
@@ -37,64 +37,146 @@ class Camera:
         return cls(camera_index=camera_index, width=width, height=height)
 
     def open(self) -> bool:
-        self.capture = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
-        if not self.capture.isOpened():
-            self.capture.release()
-            self.capture = cv2.VideoCapture(self.camera_index)
-        if not self.capture.isOpened():
-            print(f"[VisionX] ERROR: Could not open camera index {self.camera_index}.")
+        """Open the camera with Windows DirectShow first, then a default backend."""
+        try:
+            self.capture = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
+            if not self.capture.isOpened():
+                self.capture.release()
+                self.capture = cv2.VideoCapture(self.camera_index)
+
+            if self.capture is None or not self.capture.isOpened():
+                self._report_error(
+                    f"Could not open camera index {self.camera_index}. "
+                    "Check connection, permissions, and whether another app is using it."
+                )
+                self.close()
+                return False
+
+            self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+            self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+            actual_width = int(self.capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+            actual_height = int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            if actual_width <= 0 or actual_height <= 0:
+                self._report_error("Camera returned an invalid resolution.")
+                self.close()
+                return False
+
+            self.hand_tracker = HandTracker()
+            self.face_tracker = FaceTracker()
+            self.fps_monitor.reset()
+            print(
+                f"[VisionX] Webcam initialized. Requested: {self.width}x{self.height}; "
+                f"actual: {actual_width}x{actual_height}."
+            )
+            print("[VisionX] FPS monitor and hand/face trackers ready.")
+            return True
+        except (cv2.error, RuntimeError, OSError) as error:
+            self._report_error(f"Camera initialization failed: {error}")
+            self.close()
             return False
-        self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
-        self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
-        actual_width = int(self.capture.get(cv2.CAP_PROP_FRAME_WIDTH))
-        actual_height = int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        print(f"[VisionX] Webcam initialized. Requested: {self.width}x{self.height}; actual: {actual_width}x{actual_height}.")
-        self.fps_monitor.reset()
-        print("[VisionX] FPS monitor initialized. Hand and face tracking ready.")
-        return True
+
+    @staticmethod
+    def _report_error(message: str) -> None:
+        print(f"[VisionX] CAMERA ERROR: {message}")
 
     def process_frame(self, frame):
-        frame = self.processor.process(frame)
+        """Process one frame; safely return None for missing or invalid frames."""
         if frame is None:
+            self._report_error("Received an empty frame.")
             return None
-        frame, hand_results = self.hand_tracker.process(frame)
-        frame, face_results = self.face_tracker.process(frame)
-        self.fps = self.fps_monitor.update()
-        hand_count = len(hand_results.multi_hand_landmarks) if hand_results and hand_results.multi_hand_landmarks else 0
-        face_count = len(face_results.multi_face_landmarks) if face_results and face_results.multi_face_landmarks else 0
-        cv2.putText(
-            frame,
-            f"VisionX | FPS: {self.fps:.1f} | {frame.shape[1]}x{frame.shape[0]} | Hands: {hand_count} | Faces: {face_count}",
-            (15, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2, cv2.LINE_AA,
-        )
-        return frame
+
+        try:
+            frame = self.processor.process(frame)
+            if frame is None:
+                return None
+
+            hand_results = None
+            face_results = None
+            if self.hand_tracker is not None:
+                frame, hand_results = self.hand_tracker.process(frame)
+            if self.face_tracker is not None:
+                frame, face_results = self.face_tracker.process(frame)
+
+            self.fps = self.fps_monitor.update()
+            hand_count = (
+                len(hand_results.multi_hand_landmarks)
+                if hand_results and hand_results.multi_hand_landmarks
+                else 0
+            )
+            face_count = (
+                len(face_results.multi_face_landmarks)
+                if face_results and face_results.multi_face_landmarks
+                else 0
+            )
+            cv2.putText(
+                frame,
+                f"VisionX | FPS: {self.fps:.1f} | {frame.shape[1]}x{frame.shape[0]} "
+                f"| Hands: {hand_count} | Faces: {face_count}",
+                (15, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.65,
+                (0, 255, 0),
+                2,
+                cv2.LINE_AA,
+            )
+            return frame
+        except (cv2.error, RuntimeError, AttributeError, ValueError) as error:
+            self._report_error(f"Frame processing failed: {error}")
+            return None
 
     def run(self) -> None:
+        """Run the live camera loop and always release resources on exit."""
         if not self.open():
-            self.close()
             return
+
         print("[VisionX] Live camera + hand/face tracking running. Press Q or Esc to exit.")
         try:
             while self.capture is not None and self.capture.isOpened():
                 success, frame = self.capture.read()
-                if not success:
-                    print("[VisionX] WARNING: Camera frame read failed.")
+                if not success or frame is None:
+                    self._report_error("Camera frame read failed. Stopping live feed.")
                     break
+
                 processed_frame = self.process_frame(frame)
                 if processed_frame is None:
                     continue
-                cv2.imshow("VisionX - Computer Vision Foundation", processed_frame)
-                key = cv2.waitKey(1) & 0xFF
+
+                try:
+                    cv2.imshow("VisionX - Computer Vision Foundation", processed_frame)
+                    key = cv2.waitKey(1) & 0xFF
+                except cv2.error as error:
+                    self._report_error(f"Display window failed: {error}")
+                    break
+
                 if key in (ord("q"), 27):
                     break
+        except KeyboardInterrupt:
+            print("[VisionX] Camera interrupted by user.")
+        except (cv2.error, RuntimeError, OSError) as error:
+            self._report_error(f"Unexpected camera runtime error: {error}")
         finally:
             self.close()
 
     def close(self) -> None:
+        """Release camera and tracking resources, tolerating partial startup."""
         if self.capture is not None:
-            self.capture.release()
+            try:
+                self.capture.release()
+            except cv2.error as error:
+                self._report_error(f"Camera release warning: {error}")
             self.capture = None
-        self.hand_tracker.close()
-        self.face_tracker.close()
-        cv2.destroyAllWindows()
-        print("[VisionX] Webcam and trackers released.")
+
+        for tracker_name in ("hand_tracker", "face_tracker"):
+            tracker = getattr(self, tracker_name, None)
+            if tracker is not None:
+                try:
+                    tracker.close()
+                except (cv2.error, RuntimeError) as error:
+                    self._report_error(f"{tracker_name} cleanup warning: {error}")
+                setattr(self, tracker_name, None)
+
+        try:
+            cv2.destroyAllWindows()
+        except cv2.error as error:
+            self._report_error(f"Window cleanup warning: {error}")
+        print("[VisionX] Camera and trackers released.")
