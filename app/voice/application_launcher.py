@@ -32,12 +32,14 @@ class ApplicationLauncher:
         self,
         applications: Mapping[str, tuple[str, ...]] | None = None,
         runner: Callable[..., object] | None = None,
+        startfile: Callable[[str], object] | None = None,
     ) -> None:
         self._applications = {
             name.strip().lower(): tuple(command)
             for name, command in (applications or self.DEFAULT_APPLICATIONS).items()
         }
         self._runner = runner or subprocess.Popen
+        self._startfile = startfile or getattr(os, "startfile", None)
 
     @property
     def available_applications(self) -> tuple[str, ...]:
@@ -56,8 +58,8 @@ class ApplicationLauncher:
             )
 
         try:
-            if os.name == "nt" and command == ("explorer.exe",):
-                os.startfile(command[0])  # type: ignore[attr-defined]
+            if command == ("explorer.exe",) and self._startfile is not None:
+                self._startfile(command[0])
             else:
                 self._runner(list(command), shell=False)
         except (OSError, subprocess.SubprocessError) as exc:
