@@ -37,9 +37,10 @@ class TrackingStopController:
 
         try:
             for name, is_active, stop in handlers:
-                if is_active is None or stop is None:
+                if is_active is None:
                     continue
-                if is_active():
+                active = is_active()
+                if active and stop is not None:
                     stop()
                     stopped.append(name)
         except (RuntimeError, OSError) as exc:
