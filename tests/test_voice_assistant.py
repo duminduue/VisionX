@@ -75,9 +75,9 @@ def test_launch_command_dispatches_to_matching_handler():
 
 
 def test_success_result_contains_command_category():
-    assistant = VoiceAssistant(action_handlers={"back": lambda command: None})
+    assistant = VoiceAssistant(action_handlers={"navigate_back": lambda command: None})
 
     result = assistant.process_transcript("go back")
 
     assert result.success
-    assert result.category
+    assert result.category == "navigation"
