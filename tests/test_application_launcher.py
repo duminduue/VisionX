@@ -1,7 +1,5 @@
 """Tests for the safe voice application launcher."""
 
-import subprocess
-
 from app.voice.application_launcher import ApplicationLauncher
 
 
@@ -43,13 +41,13 @@ def test_target_matching_normalizes_whitespace_and_case():
     calls = []
     launcher = ApplicationLauncher(
         applications={"file explorer": ("explorer.exe",)},
-        runner=lambda command, **kwargs: calls.append(command),
+        startfile=lambda path: calls.append(path),
     )
 
     result = launcher.launch(" FILE   EXPLORER ")
 
     assert result.success
-    assert calls == [["explorer.exe"]]
+    assert calls == ["explorer.exe"]
 
 
 def test_runner_os_error_is_reported():
