@@ -7,6 +7,8 @@ from typing import Optional
 
 import cv2
 
+from app.vision.frame_processor import FrameProcessor
+
 
 class Camera:
     """Open a webcam, process frames, and display an FPS overlay."""
@@ -16,6 +18,7 @@ class Camera:
         self.width = width
         self.height = height
         self.capture: Optional[cv2.VideoCapture] = None
+        self.processor = FrameProcessor(mirror=True)
         self._previous_frame_time = 0.0
         self.fps = 0.0
 
@@ -36,8 +39,11 @@ class Camera:
         return True
 
     def process_frame(self, frame):
-        """Prepare a captured frame for display and future vision modules."""
-        frame = cv2.flip(frame, 1)  # Mirror view for natural interaction.
+        """Run the reusable frame pipeline and add a performance overlay."""
+        frame = self.processor.process(frame)
+        if frame is None:
+            return None
+
         current_time = time.perf_counter()
         delta = current_time - self._previous_frame_time
         self._previous_frame_time = current_time
@@ -71,6 +77,8 @@ class Camera:
                     break
 
                 processed_frame = self.process_frame(frame)
+                if processed_frame is None:
+                    continue
                 cv2.imshow("VisionX - Computer Vision Foundation", processed_frame)
                 key = cv2.waitKey(1) & 0xFF
                 if key in (ord("q"), 27):
