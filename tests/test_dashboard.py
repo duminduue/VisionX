@@ -3,7 +3,7 @@
 import pytest
 
 pytest.importorskip("PySide6")
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from app.ui.dashboard import build_dashboard
 
@@ -24,8 +24,7 @@ def test_dashboard_has_expected_object_name(app):
 
 def test_dashboard_contains_title(app):
     dashboard = build_dashboard()
-    labels = dashboard.findChildren(type(dashboard.layout().itemAt(0).widget()))
-    assert any(label.text() == "Dashboard" for label in labels)
+    assert any(label.text() == "Dashboard" for label in dashboard.findChildren(QLabel))
 
 
 def test_dashboard_contains_summary_cards(app):
@@ -42,14 +41,14 @@ def test_dashboard_contains_four_main_panels(app):
 
 def test_dashboard_has_live_vision_panel(app):
     dashboard = build_dashboard()
-    assert any(w.text() == "Live Vision" for w in dashboard.findChildren(QWidget))
+    assert any(label.text() == "Live Vision" for label in dashboard.findChildren(QLabel))
 
 
 def test_dashboard_has_performance_panel(app):
     dashboard = build_dashboard()
-    assert any(w.text() == "Performance" for w in dashboard.findChildren(QWidget))
+    assert any(label.text() == "Performance" for label in dashboard.findChildren(QLabel))
 
 
 def test_dashboard_has_voice_panel(app):
     dashboard = build_dashboard()
-    assert any(w.text() == "Voice Assistant" for w in dashboard.findChildren(QWidget))
+    assert any(label.text() == "Voice Assistant" for label in dashboard.findChildren(QLabel))
