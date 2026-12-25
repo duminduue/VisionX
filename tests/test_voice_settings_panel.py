@@ -19,7 +19,8 @@ def test_returns_widget(app):
 
 
 def test_has_object_name(app):
-    assert create_voice_settings_panel().objectName() == "voiceSettingsPanel"
+    panel = create_voice_settings_panel()
+    assert panel.objectName() == "voiceSettingsPanel"
 
 
 def test_default_settings(app):
@@ -34,7 +35,8 @@ def test_language_options(app):
 
 
 def test_activation_phrase_input(app):
-    assert isinstance(create_voice_settings_panel().activation_phrase, QLineEdit)
+    panel = create_voice_settings_panel()
+    assert isinstance(panel.activation_phrase, QLineEdit)
 
 
 def test_tts_checkbox_default_enabled(app):
@@ -44,7 +46,8 @@ def test_tts_checkbox_default_enabled(app):
 
 
 def test_sensitivity_slider_range(app):
-    slider = create_voice_settings_panel().sensitivity
+    panel = create_voice_settings_panel()
+    slider = panel.sensitivity
     assert isinstance(slider, QSlider)
     assert (slider.minimum(), slider.maximum()) == (1, 100)
 
@@ -56,15 +59,18 @@ def test_set_settings_updates_controls(app):
 
 
 def test_rejects_unknown_language(app):
+    panel = create_voice_settings_panel()
     with pytest.raises(ValueError):
-        create_voice_settings_panel().set_settings({"language": "French"})
+        panel.set_settings({"language": "French"})
 
 
 def test_rejects_empty_activation_phrase(app):
+    panel = create_voice_settings_panel()
     with pytest.raises(ValueError):
-        create_voice_settings_panel().set_settings({"activation_phrase": " "})
+        panel.set_settings({"activation_phrase": " "})
 
 
 def test_rejects_invalid_sensitivity(app):
+    panel = create_voice_settings_panel()
     with pytest.raises(ValueError):
-        create_voice_settings_panel().set_settings({"sensitivity": 0})
+        panel.set_settings({"sensitivity": 0})
