@@ -43,7 +43,11 @@ def create_voice_assistant_panel(parent=None):
             self.response_label.setText(f"Assistant response: {text or 'waiting'}")
 
         def set_error(self, message: str):
-            self.status_label.setText(f"Voice assistant error: {message}")
+            # Keep the error visible while resetting the listening toggle.
+            self.listen_button.blockSignals(True)
             self.listen_button.setChecked(False)
+            self.listen_button.setText("Start Listening")
+            self.listen_button.blockSignals(False)
+            self.status_label.setText(f"Voice assistant error: {message}")
 
     return VoiceAssistantPanel(parent)
