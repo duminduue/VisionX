@@ -21,7 +21,7 @@ def test_document_does_not_claim_benchmarks_were_run():
 def test_document_includes_evaluation_criteria():
     content = Path("docs/local_ai_model_evaluation.md").read_text(encoding="utf-8")
     assert "response latency" in content
-    assert "intent accuracy" in content
+    assert "Intent accuracy" in content
     assert "False-positive action rate" in content
 
 
