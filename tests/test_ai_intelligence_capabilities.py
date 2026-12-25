@@ -1,7 +1,7 @@
-"""Integration-level checks for VisionX Phase 08 AI intelligence modules."""
+"""Phase 08 AI intelligence integration checks using the actual public APIs."""
 
-from app.ai.command_interpreter import CommandInterpreter
-from app.ai.natural_language_processor import NaturalLanguageProcessor
+from app.ai.command_interpreter import AICommandInterpretationEngine
+from app.ai.natural_language_processor import NaturalLanguageCommandProcessor
 from app.ai.context_manager import ContextAwareCommandInterpreter
 from app.ai.custom_gesture_learning import CustomGestureLearner
 from app.ai.gesture_personalization import GesturePersonalization
@@ -16,20 +16,21 @@ from app.ai.optional_ai_assistant import OptionalAIAssistant
 
 
 def test_command_interpreter_still_handles_known_command():
-    result = CommandInterpreter().interpret("open notepad")
-    assert result is not None
+    result = AICommandInterpretationEngine().interpret("open notepad")
+    assert result.intent == "launch_app"
+    assert result.target == "notepad"
 
 
 def test_natural_language_processor_still_processes_phrase():
-    result = NaturalLanguageProcessor().process("Hey VisionX, open Notepad")
-    assert result is not None
+    result = NaturalLanguageCommandProcessor().process("Hey VisionX, open Notepad")
+    assert result.intent == "launch_app"
+    assert result.target == "notepad"
 
 
-def test_context_interpreter_uses_recent_context():
+def test_context_interpreter_resolves_active_application():
     interpreter = ContextAwareCommandInterpreter()
     interpreter.update_context(active_application="Notepad")
-    result = interpreter.interpret("open that app")
-    assert result is not None
+    assert interpreter.resolve_target("that app") == "Notepad"
 
 
 def test_custom_gesture_learning_and_personalization_work_together():
@@ -45,8 +46,7 @@ def test_user_profile_and_adaptive_sensitivity_coexist():
     profiles = UserProfileManager()
     profiles.create_profile("user1")
     profiles.update_preference("user1", "sensitivity", 1.0)
-    adaptive = AdaptiveSensitivity()
-    updated = adaptive.update(0.2)
+    updated = AdaptiveSensitivity().update(0.2)
     assert updated > profiles.get_profile("user1").preferences["sensitivity"]
 
 
@@ -79,5 +79,4 @@ def test_optional_assistant_defaults_to_safe_disabled_state():
 
 
 def test_unknown_command_has_safe_confidence_rejection():
-    result = CommandConfidenceEvaluator().decision(float("nan"))
-    assert result == "reject"
+    assert CommandConfidenceEvaluator().decision(float("nan")) == "reject"
